@@ -25,14 +25,25 @@ AVAILABLE_CONFIGS := $(filter-out template,$(basename $(notdir $(wildcard config
 # config can use them, e.g. to pick threaded libraries when WITH_OPENMP is on.
 # ----------------------------------------------------------------------------
 
-# Helper to handle disabling a flag. (0, no, false, off, and an empty value) indicate disabled; anything else enables it.
-enabled = $(filter-out 0 no false off,$(1))
+# Lowercase helper (GNU Make has no built-in for this).
+lc = $(subst A,a,$(subst B,b,$(subst C,c,$(subst D,d,$(subst E,e,$(subst F,f,$(subst G,g,$(subst H,h,$(subst I,i,$(subst J,j,$(subst K,k,$(subst L,l,$(subst M,m,$(subst N,n,$(subst O,o,$(subst P,p,$(subst Q,q,$(subst R,r,$(subst S,s,$(subst T,t,$(subst U,u,$(subst V,v,$(subst W,w,$(subst X,x,$(subst Y,y,$(subst Z,z,$(1)))))))))))))))))))))))))))
+
+# Accepted flag values, case-insensitive. An empty value also means off.
+FLAG_ON  := 1 yes true on
+FLAG_OFF := 0 no false off
+
+# $(call enabled,VARNAME): non-empty if the flag is on, empty if off. Errors on
+# unrecognised values so that typos (e.g. DEBUG=flase) don't silently enable it.
+enabled = $(strip $(foreach v,$(call lc,$(strip $($(1)))),\
+  $(if $(filter $(v),$(FLAG_ON)),1,\
+  $(if $(filter $(v),$(FLAG_OFF)),,\
+  $(error $(1)='$($(1))' is not a valid value. Use one of: $(FLAG_ON) (on) or $(FLAG_OFF) (off))))))
 
 WITH_OPENMP ?= 0
 DEBUG ?= 0
 
 # ELPA requires ScaLAPACK.
-ifneq ($(call enabled,$(WITH_ELPA)),)
+ifneq ($(call enabled,WITH_ELPA),)
 override WITH_SCALAPACK := 1
 endif
 
@@ -66,7 +77,7 @@ endif
 # ----------------------------------------------------------------------------
 ifneq ($(filter-out $(NO_TOOLCHAIN_GOALS),$(GOALS)),)
 REQUIRED_VARS := MPICC FFTW_LIBS LAPACK_LIBS
-ifneq ($(call enabled,$(WITH_OPENMP)),)
+ifneq ($(call enabled,WITH_OPENMP),)
 REQUIRED_VARS += OPENMP_FLAGS
 endif
 $(foreach var,$(REQUIRED_VARS),$(if $(strip $($(var))),,$(error $(var) is not set in config/$(CONFIG).mk)))
@@ -84,24 +95,24 @@ DFTOY_CFLAGS := -std=c99 $(ARCHFLAGS)
 DFTOY_LDFLAGS :=
 DFTOY_LIBS :=
 
-ifneq ($(call enabled,$(DEBUG)),)
+ifneq ($(call enabled,DEBUG),)
 DFTOY_CFLAGS += $(DEBUGFLAGS)
 else
 DFTOY_CFLAGS += $(OPTFLAGS)
 endif
 
-ifneq ($(call enabled,$(WITH_OPENMP)),)
+ifneq ($(call enabled,WITH_OPENMP),)
 DFTOY_CFLAGS += $(OPENMP_FLAGS)
 DFTOY_LDFLAGS += $(OPENMP_FLAGS)
 endif
 
-ifneq ($(call enabled,$(WITH_ELPA)),)
+ifneq ($(call enabled,WITH_ELPA),)
 DFTOY_CPPFLAGS += -DDFTOY_USE_ELPA $(ELPA_CPPFLAGS)
 DFTOY_LDFLAGS += $(ELPA_LDFLAGS)
 DFTOY_LIBS += $(ELPA_LIBS)
 endif
 
-ifneq ($(call enabled,$(WITH_SCALAPACK)),)
+ifneq ($(call enabled,WITH_SCALAPACK),)
 DFTOY_CPPFLAGS += -DDFTOY_USE_SCALAPACK $(SCALAPACK_CPPFLAGS)
 DFTOY_LDFLAGS += $(SCALAPACK_LDFLAGS)
 DFTOY_LIBS += $(SCALAPACK_LIBS)
@@ -112,7 +123,7 @@ DFTOY_LDFLAGS += $(LAPACK_LDFLAGS) $(FFTW_LDFLAGS)
 
 # Listed so that each library comes before the ones it depends on.
 DFTOY_LIBS += $(LAPACK_LIBS) $(FFTW_LIBS)
-ifneq ($(call enabled,$(WITH_OPENMP)),)
+ifneq ($(call enabled,WITH_OPENMP),)
 DFTOY_LIBS += $(OPENMP_LIBS)
 endif
 DFTOY_LIBS += -lm
@@ -187,6 +198,7 @@ help:
 	@echo "  DEBUG=1            Build with DEBUGFLAGS instead of OPTFLAGS"
 	@echo "  WITH_SCALAPACK=1   Enable ScaLAPACK solvers"
 	@echo "  WITH_ELPA=1        Enable the ELPA solver (implies WITH_SCALAPACK)"
+	@echo "  Flags accept (any case): $(FLAG_ON) to enable, $(FLAG_OFF) or empty to disable"
 	@echo ""
 	@echo "Targets:"
 	@echo "  all          Build ./$(TARGET) (default)"
