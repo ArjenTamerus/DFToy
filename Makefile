@@ -25,7 +25,7 @@ AVAILABLE_CONFIGS := $(filter-out template,$(basename $(notdir $(wildcard config
 # config can use them, e.g. to pick threaded libraries when WITH_OPENMP is on.
 # ----------------------------------------------------------------------------
 
-# Lowercase helper (GNU Make has no built-in for this).
+# Lowercase helper (GNU Make has no built-in for this). Stolen from: https://stackoverflow.com/a/665045
 lc = $(subst A,a,$(subst B,b,$(subst C,c,$(subst D,d,$(subst E,e,$(subst F,f,$(subst G,g,$(subst H,h,$(subst I,i,$(subst J,j,$(subst K,k,$(subst L,l,$(subst M,m,$(subst N,n,$(subst O,o,$(subst P,p,$(subst Q,q,$(subst R,r,$(subst S,s,$(subst T,t,$(subst U,u,$(subst V,v,$(subst W,w,$(subst X,x,$(subst Y,y,$(subst Z,z,$(1)))))))))))))))))))))))))))
 
 # Accepted flag values, case-insensitive. An empty value also means off.
@@ -33,7 +33,7 @@ FLAG_ON  := 1 yes true on
 FLAG_OFF := 0 no false off
 
 # $(call enabled,VARNAME): non-empty if the flag is on, empty if off. Errors on
-# unrecognised values so that typos (e.g. DEBUG=flase) don't silently enable it.
+# unrecognised values so typos such as DEBUG=flase don't silently enable it.
 enabled = $(strip $(foreach v,$(call lc,$(strip $($(1)))),\
   $(if $(filter $(v),$(FLAG_ON)),1,\
   $(if $(filter $(v),$(FLAG_OFF)),,\
