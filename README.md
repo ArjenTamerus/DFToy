@@ -24,9 +24,15 @@ Select one with `CONFIG`:
 `build/<config>/dftoy`. Run `make help` to list the available configs, options
 and targets.
 
+A bare-bones config file is available `config/basic.mk` which just has the linker flags 
+set up. It assumes that you have the necessary paths added to your environment e.g. 
+through environment modules. Can be used as follows:
+
+`make CONFIG=basic`
+
 ## Adding a config
 
-To build on a new system, duplicated the template and fill it in:
+To build on a new system, duplicate the template and fill it in:
 
 `cp config/template.mk config/<name>.mk`
 
