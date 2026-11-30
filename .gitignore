@@ -16,3 +16,4 @@ build/
 # Platform configuration files
 config/*
 !config/template.mk
+!config/basic.mk
