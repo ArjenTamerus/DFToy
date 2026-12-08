@@ -1,4 +1,4 @@
-module iterative
+module hamiltonian
   use parameters
   use fft
 
@@ -18,7 +18,6 @@ module iterative
       allocate(eigenvalues(params%num_states))
 
       call randomise_state(wvfn)
-      print *, wvfn(:,1,1,1)
 
       call orthonormalise(wvfn)
       call apply_hamiltonian(H_kinetic, H_local, wvfn, gradient)
@@ -148,7 +147,6 @@ module iterative
 
       wvfn_tmp = cmplx_0
 
-      !print *, operation
       do ns2 = 1,params%num_states
         do ns1 = 1,params%num_states
 
@@ -210,9 +208,6 @@ module iterative
 
       call fftw_destroy_plan(plan_backward)
       call fftw_destroy_plan(plan_forward)
-      print *, wvfn(:,1,1,1)
-      print *,'------------'
-      print *, gradient(:,1,1,1)
 
       deallocate(tmp_state_out)
       deallocate(tmp_state_in)
@@ -270,7 +265,7 @@ module iterative
           do pw3 = 1,params%num_plane_waves
             do pw2 = 1,params%num_plane_waves
               do pw1 = 1,params%num_plane_waves
-                overlap = overlap +  conjg(wvfn(pw1, pw2, pw3, ns1)) * wvfn(pw1, pw2, pw3, ns2)
+                overlap = overlap +  conjg(wvfn(pw1, pw2, pw3, ns1)) * gradient(pw1, pw2, pw3, ns2)
               end do
             end do
           end do
@@ -301,7 +296,7 @@ module iterative
               x = H_kinetic(np1,np2,np3)/kinetic_eigenvalue
               precon = 8.0_dp + x*(4.0_dp + x*( 2.0_dp + 1*x))
               
-              search_direction(np1,np2,np3,ns) = search_direction(np1,np2,np2,ns)*precon/(precon+x**4)
+              search_direction(np1,np2,np3,ns) = search_direction(np1,np2,np3,ns)*precon/(precon+x**4)
 
             end do
           end do
@@ -337,8 +332,6 @@ module iterative
 
       previous_energy = 9e300_dp
       total_energy = sum(eigenvalues)
-      print *, eigenvalues
-
 
       print *, "         | Total Energy | DeltaE"
       print *, " Initial |", total_energy
@@ -348,16 +341,9 @@ module iterative
         call orthogonalise(wvfn, gradient)
 
         search_direction = -gradient
-        !print *, '------------'
-        !print *, search_direction(:,1,1,1)
-        !print *, '------------'
 
         call precondition(H_kinetic, wvfn, search_direction)
-        !print *, search_direction(:,1,1,1)
-        !print *, '------------'
         call orthogonalise(wvfn, search_direction)
-        !print *, search_direction(:,1,1,1)
-        !print *, '------------'
 
         gTxg = 0.0_dp
 
@@ -384,11 +370,7 @@ module iterative
 
         previous_search_direction = search_direction
 
-        !print *, search_direction(:,1,1,1)
-        !print *, '------------'
-        print *, 'total energy', total_energy
         call line_search(H_kinetic, H_local, wvfn, search_direction, gradient, eigenvalues, total_energy)
-        print *, 'total energy', total_energy
 
         converged = check_convergence(previous_energy, total_energy, energy_tolerance)
 
@@ -433,26 +415,15 @@ module iterative
       mean_norm = sum(abs(search_direction)**2)/params%num_states
       inv_mean_norm = 1.0_dp/mean_norm
 
-      print *, 'abssum', sum(abs(search_direction))
-      print *, 'mn:', mean_norm, 'imn:', inv_mean_norm
-
       search_direction = search_direction * inv_mean_norm
 
       denergy_dstep = 2*real(zdotc(params%num_states*params%total_grid_size,search_direction,1,gradient,1))
       !denergy_dstep = 2*real(sum(conjg(search_direction)*gradient))
-      !print  *, '-----------------------'
-      !print *, search_direction(:,1,1,1)
-      !print  *, '-----------------------'
-      !print *, gradient(:,1,1,1)
-      !print  *, '-----------------------'
-      !print *, conjg(search_direction(:,1,1,1))*gradient(:,1,1,1)
-      !print  *, '-----------------------'
 
       best_step = 0.0_dp
       best_energy = total_energy
       step = trial_step
 
-      print *, 'denergy_dstep', denergy_dstep
       allocate(tmp_wvfn,mold=wvfn)
 
       do iter = 1,10
@@ -461,12 +432,9 @@ module iterative
         call orthonormalise(tmp_wvfn)
         call apply_hamiltonian(H_kinetic,H_local,tmp_wvfn,gradient)
 
-        print *, gradient(:,1,1,1)
         tmp_energy = real(sum(conjg(tmp_wvfn)*gradient))
-        print *, 'tmp/tot energy:', tmp_energy, total_energy
 
         if (tmp_energy .lt. total_energy) then
-          print *, 'exit'
           exit
         else
           d2E_dstep2 = (tmp_energy - total_energy - step*denergy_dstep)/(step**2)
@@ -484,7 +452,6 @@ module iterative
       end if
 
       d2E_dstep2 = (tmp_energy - total_energy - step*denergy_dstep)/(step**2)
-      print *, 'd2:',d2e_dstep2
       if (d2E_dstep2 .lt. 0.0_dp) then
         print *, 'parabolic stationary point is maximum'
 

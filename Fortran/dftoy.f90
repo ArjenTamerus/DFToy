@@ -1,7 +1,7 @@
 program DFToy
   use parameters
   !use parallel
-  use iterative
+  use hamiltonian
 
   implicit none
 
